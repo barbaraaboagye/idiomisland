@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Idiom League | Je Parle English</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* VISUAL OVERHAUL: Sports League Theme */
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #2e7d32; /* Grass Green */
+            /* Field Pattern */
+            background-image: 
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(255,255,255,0.1) 0px,
+                    rgba(255,255,255,0.1) 2px,
+                    transparent 2px,
+                    transparent 40px
+                ),
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(255,255,255,0.05) 0px,
+                    rgba(255,255,255,0.05) 2px,
+                    transparent 2px,
+                    transparent 40px
+                );
+            color: #1e293b;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        h1, h2, h3, .sport-font {
+            font-family: 'Russo One', sans-serif;
+            text-transform: uppercase;
+        }
+
+        /* Map Container (The Stadium) */
+        .map-wrapper {
+            position: relative;
+            max-width: 900px;
+            margin: 10px auto;
+            padding: 20px;
+            background: #4caf50;
+            border-radius: 10px;
+            box-shadow: 
+                0 0 0 10px #ffffff, /* Inner Line */
+                0 0 0 20px #388e3c, /* Outer Grass */
+                0 20px 50px rgba(0,0,0,0.5); /* Shadow */
+            border: 2px dashed rgba(255,255,255,0.5);
+        }
+
+        .map-grid {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr); /* 10 wide for 100 tiles */
+            gap: 8px; 
+            position: relative;
+            z-index: 10;
+        }
+
+        /* Map Nodes (Bases/Markers) */
+        .node {
+            aspect-ratio: 1;
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.2);
+            transition: transform 0.1s;
+            border: 2px solid white;
+            background-color: #fff;
+            cursor: pointer;
+        }
+        
+        .node:hover { transform: translateY(-2px); }
+
+        /* Node Types */
+        .node-start { background: #ffeb3b; border-color: #fbc02d; color: #f57f17; } /* Whistle Yellow */
+        .node-end { background: #f44336; border-color: #d32f2f; color: white; } /* End Zone Red */
+        .node-normal { background: #e8f5e9; border-color: #a5d6a7; color: #2e7d32; } /* Field White/Green */
+        .node-danger { background: #ffcdd2; border-color: #e57373; color: #b71c1c; } /* Penalty Red */
+        .node-treasure { background: #fff9c4; border-color: #fdd835; color: #f9a825; } /* Trophy Gold */
+
+        .node-number {
+            font-size: 8px; font-weight: 900; 
+            color: rgba(0,0,0,0.3);
+            position: absolute; top: 1px; left: 2px;
+        }
+
+        /* Player Vehicle (Ball) */
+        .player-token {
+            width: 30px; height: 30px;
+            background: white; border-radius: 50%;
+            border: 2px solid #263238;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px;
+            position: absolute; z-index: 30;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.4);
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            top: 0; left: 0; 
+        }
+
+        /* 3D Dice (Jersey Style) */
+        .scene { width: 50px; height: 50px; perspective: 400px; }
+        .cube { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform 1s; }
+        .cube__face {
+            position: absolute; width: 50px; height: 50px;
+            border: 2px solid white; background: #d32f2f; /* Jersey Red */
+            line-height: 46px; font-size: 24px; font-weight: 800; color: white; text-align: center;
+            border-radius: 8px; box-shadow: inset 0 0 10px rgba(0,0,0,0.2);
+        }
+        .cube__face--1 { transform: rotateY(0deg) translateZ(25px); }
+        .cube__face--2 { transform: rotateY(90deg) translateZ(25px); }
+        .cube__face--3 { transform: rotateY(180deg) translateZ(25px); }
+        .cube__face--4 { transform: rotateY(-90deg) translateZ(25px); }
+        .cube__face--5 { transform: rotateX(90deg) translateZ(25px); }
+        .cube__face--6 { transform: rotateX(-90deg) translateZ(25px); }
+
+        /* Scoreboard (Header) */
+        .scoreboard {
+            background: #212121;
+            color: #00e676; /* Digital Green */
+            font-family: 'Russo One', sans-serif;
+            border-bottom: 4px solid #424242;
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 50; backdrop-filter: blur(5px);
+            opacity: 0; pointer-events: none; transition: opacity 0.3s;
+        }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        
+        .sport-card {
+            background: #fff;
+            width: 90%; max-width: 500px;
+            padding: 30px;
+            position: relative;
+            border-radius: 4px;
+            box-shadow: 0 10px 0 #cfd8dc;
+            text-align: center;
+            border-top: 10px solid #1976d2; /* Team Blue */
+        }
+
+        /* Highlight text helper */
+        .idiom-highlight { color: #d32f2f; font-weight: 800; border-bottom: 2px solid #d32f2f; }
+
+        /* Navigation Tabs */
+        .nav-btn {
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-family: 'Russo One', sans-serif;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            white-space: nowrap;
+        }
+        .nav-btn.active {
+            background: #ffc107;
+            color: #212121;
+            box-shadow: 0 4px 0 #ffa000;
+            transform: translateY(-2px);
+        }
+        .nav-btn:hover:not(.active) {
+            background: #424242;
+            color: white;
+        }
+
+        /* Data Bank Grid */
+        .learn-card {
+            background: white;
+            border-left: 5px solid #1976d2;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            padding: 15px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .learn-card:hover { transform: translateX(5px); background: #f5f5f5; }
+        .expanded-content {
+            display: none;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed #ccc;
+            color: #546e7a;
+            font-size: 0.9rem;
+            text-align: left;
+        }
+        .learn-card.open .expanded-content { display: block; animation: fadeIn 0.3s; }
+        .learn-card.open { border-left-color: #2e7d32; background: #e8f5e9; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .coin-anim { animation: flyUp 1s forwards; position: absolute; pointer-events: none; font-size: 2rem; z-index: 60; color: #ffeb3b; font-weight: bold; text-shadow: 2px 2px 0 #f57f17; }
+        @keyframes flyUp { 0% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-80px) scale(1.5); opacity: 0; } }
+
+        textarea:focus { outline: 2px solid #1976d2; }
+
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <!-- Header / Scoreboard -->
+    <header class="scoreboard p-3 sticky top-0 z-40 shadow-lg">
+        <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-3">
+            <div class="flex items-center gap-3">
+                <div class="text-3xl">🏟️</div>
+                <div>
+                    <h1 class="text-xl md:text-2xl tracking-wide text-white">IDIOM LEAGUE</h1>
+                    <div class="text-[10px] text-gray-400 tracking-widest">SEASON 1 • B1-B2</div>
+                </div>
+            </div>
+            
+            <!-- Navigation -->
+            <div class="flex gap-2 md:gap-4 overflow-x-auto w-full md:w-auto">
+                <button onclick="app.setView('game')" id="tabGame" class="nav-btn active">THE MATCH</button>
+                <button onclick="app.setView('learn')" id="tabLearn" class="nav-btn text-gray-400">PLAYBOOK</button>
+                <button onclick="app.setView('coach')" id="tabCoach" class="nav-btn text-gray-400">COACH'S CORNER</button>
+            </div>
+
+            <!-- Score -->
+            <div class="bg-black/50 px-4 py-2 rounded flex items-center gap-2 border border-gray-700 whitespace-nowrap">
+                <i class="fa-solid fa-trophy text-yellow-400"></i>
+                <span class="text-xs text-gray-400 uppercase mr-1">SCORE</span>
+                <span id="scoreDisplay" class="font-mono text-2xl text-[#00e676]">000</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-grow flex items-center justify-center p-2 md:p-4 relative overflow-y-auto w-full">
+        
+        <!-- GAME VIEW -->
+        <div id="viewGame" class="w-full max-w-5xl">
+            <div class="map-wrapper w-full">
+                <!-- Field Lines Decoration -->
+                <div class="absolute inset-0 pointer-events-none opacity-20 border-2 border-white rounded-lg m-4"></div>
+                <div class="absolute top-1/2 left-0 right-0 h-px bg-white opacity-20 pointer-events-none"></div>
+                <div class="absolute top-1/2 left-1/2 w-32 h-32 border-2 border-white rounded-full transform -translate-x-1/2 -translate-y-1/2 opacity-20 pointer-events-none"></div>
+
+                <div id="board" class="map-grid">
+                    <!-- Tiles Generated JS -->
+                </div>
+                <div id="playerToken" class="player-token hidden">⚽</div> 
+            </div>
+        </div>
+
+        <!-- LEARN VIEW (DATA BANK) -->
+        <div id="viewLearn" class="hidden w-full max-w-4xl h-full py-4">
+            <div class="bg-white p-6 rounded-lg shadow-xl mb-6 text-center border-t-8 border-blue-700">
+                <h2 class="text-3xl sport-font text-blue-800 mb-2">TEAM PLAYBOOK</h2>
+                <p class="text-gray-500">Study the idioms to prepare for the big game.</p>
+                <div class="mt-4 text-sm font-bold text-gray-400" id="totalIdiomsCount">Loading...</div>
+            </div>
+            
+            <div id="learnGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-20">
+                <!-- Cards injected here -->
+            </div>
+        </div>
+
+        <!-- COACH VIEW (CUSTOM MANAGER) -->
+        <div id="viewCoach" class="hidden w-full max-w-4xl h-full py-4">
+            <div class="bg-white p-6 rounded-lg shadow-xl mb-6 border-t-8 border-orange-600">
+                <h2 class="text-3xl sport-font text-orange-800 mb-2">COACH'S CORNER</h2>
+                <p class="text-gray-500 mb-4">Import your own idioms to customize the game.</p>
+                
+                <div class="bg-blue-50 p-4 rounded text-sm text-blue-800 mb-4 border border-blue-200">
+                    <strong>Format:</strong> Idiom | Definition <br>
+                    <em>Example:</em> Raining cats and dogs | Raining very heavily
+                </div>
+
+                <textarea id="customInput" class="w-full h-40 p-4 border-2 border-gray-300 rounded-lg font-mono text-sm mb-4" placeholder="Type your idioms here..."></textarea>
+                
+                <div class="flex flex-wrap gap-3">
+                    <button onclick="app.saveCustomData()" class="px-6 py-3 bg-green-600 hover:bg-green-500 text-white font-bold rounded shadow">
+                        <i class="fa-solid fa-save mr-2"></i> SAVE LIST
+                    </button>
+                    <button onclick="app.clearCustomData()" class="px-6 py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded shadow">
+                        <i class="fa-solid fa-trash mr-2"></i> CLEAR
+                    </button>
+                    <div class="flex-grow"></div>
+                    <button onclick="app.exportData()" class="px-4 py-3 bg-gray-700 hover:bg-gray-600 text-white font-bold rounded shadow">
+                        EXPORT .TXT
+                    </button>
+                     <button onclick="document.getElementById('fileInput').click()" class="px-4 py-3 bg-gray-700 hover:bg-gray-600 text-white font-bold rounded shadow">
+                        IMPORT .TXT
+                    </button>
+                    <input type="file" id="fileInput" accept=".txt" class="hidden" onchange="app.importData(this)">
+                </div>
+                <div id="saveMsg" class="mt-2 text-green-600 font-bold hidden">Success!</div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Controls -->
+    <div id="gameControls" class="fixed bottom-0 w-full bg-[#eeeeee] p-3 border-t-4 border-gray-400 z-30 shadow-lg">
+        <div class="max-w-lg mx-auto flex justify-between items-center gap-4">
+            
+            <div class="text-center w-1/4">
+                <div class="text-[10px] font-bold text-gray-500 uppercase">POS</div>
+                <div class="font-bold text-gray-800 text-lg font-mono" id="posDisplay">0</div>
+            </div>
+
+            <!-- Dice -->
+            <div class="scene cursor-pointer scale-75" onclick="game.roll()">
+                <div class="cube" id="dice">
+                    <div class="cube__face cube__face--1">1</div>
+                    <div class="cube__face cube__face--2">2</div>
+                    <div class="cube__face cube__face--3">3</div>
+                    <div class="cube__face cube__face--4">4</div>
+                    <div class="cube__face cube__face--5">5</div>
+                    <div class="cube__face cube__face--6">6</div>
+                </div>
+            </div>
+
+            <button onclick="game.roll()" class="flex-1 bg-[#d32f2f] hover:bg-[#b71c1c] text-white font-bold py-3 px-4 rounded shadow-[0_4px_0_#7f0000] active:shadow-none active:translate-y-1 transition sport-font text-xl tracking-wider">
+                KICK OFF
+            </button>
+        </div>
+        <div class="text-center mt-2 text-[10px] text-gray-500 font-bold tracking-wide">
+            JeParleEnglish© 2025|Made with ❤️ for learners
+        </div>
+    </div>
+
+    <!-- Alert Modal (For Hazards/Bonuses) -->
+    <div id="alertModal" class="modal-overlay">
+        <div class="sport-card border-t-[10px] border-gray-800">
+            <div id="alertIcon" class="text-5xl mb-4">⚠️</div>
+            <h2 class="text-2xl mb-2 text-gray-800 sport-font" id="alertTitle">ALERT</h2>
+            <p class="text-lg text-gray-600 mb-6" id="alertMsg">Message...</p>
+            <button id="alertBtn" class="w-full py-3 bg-gray-800 text-white font-bold rounded">OK</button>
+        </div>
+    </div>
+
+    <!-- Question Modal -->
+    <div id="questionModal" class="modal-overlay">
+        <div class="sport-card">
+            <div class="absolute -top-8 left-1/2 transform -translate-x-1/2 w-16 h-16 bg-white rounded-full border-4 border-blue-700 flex items-center justify-center text-3xl shadow-md">
+                📢
+            </div>
+
+            <h2 class="text-xl mb-2 text-blue-900 sport-font mt-6" id="modalCategory">REFEREE CALL</h2>
+            
+            <div class="mb-6">
+                <p class="text-xl text-gray-800 font-medium leading-relaxed" id="modalQuestion">...</p>
+            </div>
+
+            <div id="actionArea" class="flex flex-col gap-3">
+                <button onclick="game.revealAnswer()" class="w-full py-3 bg-[#43a047] hover:bg-[#2e7d32] text-white font-bold rounded shadow-[0_4px_0_#1b5e20] active:shadow-none active:translate-y-1 transition uppercase tracking-wide">
+                    REVEAL MEANING
+                </button>
+                <button onclick="game.showOptions()" class="text-xs text-gray-400 hover:text-gray-600 font-bold underline cursor-pointer mt-2">
+                    REQUEST A HINT (OPTIONS)
+                </button>
+            </div>
+
+            <div id="modalOptions" class="hidden flex flex-col gap-2 text-left mt-4">
+                <!-- Options -->
+            </div>
+
+            <div id="modalResult" class="hidden mt-6 p-4 bg-gray-100 rounded border-l-4 border-blue-500 text-center">
+                <div class="text-xs text-gray-400 uppercase font-bold mb-1">DEFINITION</div>
+                <div id="resultText" class="text-lg text-gray-800 font-bold mb-4"></div>
+                
+                <div class="text-sm text-gray-500 mb-2">Did you score?</div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="game.selfAssess(true)" class="py-2 bg-blue-600 text-white font-bold rounded hover:bg-blue-700">GOAL! (+10)</button>
+                    <button onclick="game.selfAssess(false)" class="py-2 bg-gray-300 text-gray-600 font-bold rounded hover:bg-gray-400">MISS</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Win Modal -->
+    <div id="winModal" class="modal-overlay">
+        <div class="sport-card border-t-[10px] border-yellow-400">
+            <div class="text-6xl mb-4 animate-bounce">🏆</div>
+            <h2 class="text-4xl sport-font text-gray-800 mb-2">CHAMPION!</h2>
+            <p class="text-lg mb-6 text-gray-500">You reached the End Zone.</p>
+            
+            <div class="bg-black text-green-400 font-mono text-4xl p-4 rounded mb-6 inline-block border-2 border-gray-700">
+                SCORE: <span id="finalScore">0</span>
+            </div>
+            
+            <button onclick="location.reload()" class="w-full py-4 bg-blue-600 text-white font-bold rounded shadow-lg uppercase tracking-widest hover:bg-blue-700">
+                New Season
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* ================= DATA HELPER ================= */
+        const formatText = (text) => {
+            return text.replace(/\*\*(.*?)\*\*/g, '<span class="idiom-highlight">$1</span>');
+        };
+        const stripMarkdown = (text) => {
+            return text.replace(/\*\*(.*?)\*\*/g, '$1');
+        }
+
+        /* ================= BASE DATABASE (50+ ENTRIES) ================= */
+        const baseIdioms = [
+            { phrase: "Ballpark figure", q: "Give me a **ballpark figure** of the cost.", opts: ["An exact price", "A rough estimate", "A sports ticket"], ans: 1, def: "A rough numerical estimate." },
+            { phrase: "Throw in the towel", q: "He decided to **throw in the towel**.", opts: ["Do laundry", "Quit / Give up", "Clean the floor"], ans: 1, def: "To quit or admit defeat." },
+            { phrase: "Get the ball rolling", q: "Let's **get the ball rolling** on this project.", opts: ["Start the activity", "Play a game", "Roll something down a hill"], ans: 0, def: "To start an activity or process." },
+            { phrase: "Keep your eye on the ball", q: "You need to **keep your eye on the ball**.", opts: ["Watch sports", "Stay focused", "Look at a circle"], ans: 1, def: "To remain alert and focused on the goal." },
+            { phrase: "Jump the gun", q: "Don't **jump the gun**.", opts: ["Start too early", "Shoot a weapon", "Run fast"], ans: 0, def: "To start something before the proper time." },
+            { phrase: "Hit a home run", q: "She really **hit a home run** with that presentation.", opts: ["Played baseball", "Failed completely", "Did a great job"], ans: 2, def: "To do something very successfully." },
+            { phrase: "Out of left field", q: "That question came **out of left field**.", opts: ["From a baseball game", "Unexpectedly", "From the left side"], ans: 1, def: "Something surprising or unexpected." },
+            { phrase: "On the ball", q: "The new manager is really **on the ball**.", opts: ["Standing on a toy", "Alert and efficient", "Playing soccer"], ans: 1, def: "To be alert, efficient, and understanding the situation." },
+            { phrase: "Piece of cake", q: "The exam was a **piece of cake**.", opts: ["Very easy", "Delicious", "Hard"], ans: 0, def: "Something very easy to do." },
+            { phrase: "Break a leg", q: "Go out there and **break a leg**!", opts: ["Get hurt", "Good luck", "Fall down"], ans: 1, def: "Good luck (performance)." },
+            { phrase: "Cost an arm and a leg", q: "It **cost an arm and a leg**.", opts: ["Was cheap", "Was expensive", "Was painful"], ans: 1, def: "Very expensive." },
+            { phrase: "Bite the bullet", q: "I had to **bite the bullet**.", opts: ["Face a hard situation", "Eat metal", "Fight"], ans: 0, def: "Force yourself to do something difficult." },
+            { phrase: "Hit the sack", q: "Time to **hit the sack**.", opts: ["Punch a bag", "Go to sleep", "Leave work"], ans: 1, def: "Go to bed." },
+            { phrase: "Spill the beans", q: "Don't **spill the beans**.", opts: ["Make a mess", "Tell a secret", "Cook dinner"], ans: 1, def: "Reveal a secret." },
+            { phrase: "Once in a blue moon", q: "It happens **once in a blue moon**.", opts: ["Rarely", "At night", "Often"], ans: 0, def: "Very rarely." },
+            { phrase: "Under the weather", q: "I'm **under the weather**.", opts: ["Wet", "Sick", "Cold"], ans: 1, def: "Feeling sick." },
+            { phrase: "Cold feet", q: "He got **cold feet**.", opts: ["Freezing toes", "Nervousness", "Sick"], ans: 1, def: "Loss of nerve/confidence." },
+            { phrase: "Burn the midnight oil", q: "She's **burning the midnight oil**.", opts: ["Working late", "Cooking", "Wasting fuel"], ans: 0, def: "Working late into the night." },
+            { phrase: "Cut corners", q: "Don't **cut corners**.", opts: ["Use scissors", "Do it cheaply/poorly", "Turn quickly"], ans: 1, def: "Do something cheaply or easily." },
+            { phrase: "Hit the nail on the head", q: "You **hit the nail on the head**.", opts: ["Were exactly right", "Hurt yourself", "Built it"], ans: 0, def: "Describe exactly what is causing a situation." },
+            { phrase: "Kill two birds with one stone", q: "I can **kill two birds with one stone**.", opts: ["Go hunting", "Solve two problems at once", "Make a mistake"], ans: 1, def: "Achieve two things with a single action." },
+            { phrase: "Let sleeping dogs lie", q: "Just **let sleeping dogs lie**.", opts: ["Don't wake the pet", "Don't restart conflict", "Rest"], ans: 1, def: "Avoid interfering in a situation." },
+            { phrase: "See eye to eye", q: "We **see eye to eye**.", opts: ["Stare", "Agree", "Look"], ans: 1, def: "Be in full agreement." },
+            { phrase: "Ball is in your court", q: "The **ball is in your court**.", opts: ["It's your decision", "Play tennis", "You lost"], ans: 0, def: "It is up to you to make the next move." },
+            { phrase: "Barking up wrong tree", q: "You're **barking up the wrong tree**.", opts: ["Being a dog", "In a forest", "Accusing wrong person"], ans: 2, def: "Looking in the wrong place." },
+            { phrase: "Beat around the bush", q: "Don't **beat around the bush**.", opts: ["Hit plants", "Avoid the point", "Hide"], ans: 1, def: "Avoid talking about what is important." },
+            { phrase: "Blessing in disguise", q: "It was a **blessing in disguise**.", opts: ["Bad thing turned good", "A mask", "A prayer"], ans: 0, def: "Seemed bad at first but resulted in good." },
+            { phrase: "Judge book by cover", q: "Don't **judge a book by its cover**.", opts: ["Read the summary", "Judge by appearance", "Buy cheap books"], ans: 1, def: "Don't judge someone/something based only on appearance." },
+            { phrase: "Miss the boat", q: "You **missed the boat**.", opts: ["Were late for the ferry", "Missed an opportunity", "Can't swim"], ans: 1, def: "To be too late to take an advantage." },
+            { phrase: "Penny for your thoughts", q: "**A penny for your thoughts**?", opts: ["Pay me", "What are you thinking?", "Buy candy"], ans: 1, def: "Asking someone what they are thinking." },
+            { phrase: "Speak of the devil", q: "**Speak of the devil!**", opts: ["Something scary", "Person just appeared", "Tell a story"], ans: 1, def: "The person you were talking about just arrived." },
+            { phrase: "Steal someone's thunder", q: "He **stole my thunder**.", opts: ["Took the credit", "Stole a weather machine", "Made a loud noise"], ans: 0, def: "To take credit for someone else's work." },
+            { phrase: "Straight from the horse's mouth", q: "I heard it **straight from the horse's mouth**.", opts: ["From an animal", "From the source", "It's a lie"], ans: 1, def: "Directly from the person involved." },
+            { phrase: "Take with a grain of salt", q: "Take that news with a **grain of salt**.", opts: ["Add seasoning", "Don't take it too seriously", "Eat dinner"], ans: 1, def: "To view something with skepticism." },
+            { phrase: "Taste of your own medicine", q: "He got a **taste of his own medicine**.", opts: ["Got sick", "Was treated how he treated others", "Became a doctor"], ans: 1, def: "Being treated the same way you treated others." },
+            { phrase: "Whole nine yards", q: "I went the **whole nine yards**.", opts: ["Played football", "Did everything possible", "Measured cloth"], ans: 1, def: "Everything possible / All the way." },
+            { phrase: "Your guess is as good as mine", q: "**Your guess is as good as mine**.", opts: ["We both know", "I don't know either", "You are smart"], ans: 1, def: "I have no idea." },
+            { phrase: "Adding insult to injury", q: "That's just **adding insult to injury**.", opts: ["Making it worse", "Hurting someone", "Apologizing"], ans: 0, def: "Making a bad situation worse." },
+            { phrase: "Bite off more than you can chew", q: "Don't **bite off more than you can chew**.", opts: ["Eat too fast", "Take on too much responsibility", "Choke"], ans: 1, def: "Try to do too much." },
+            { phrase: "By the skin of your teeth", q: "I passed **by the skin of my teeth**.", opts: ["Barely", "Easily", "With a smile"], ans: 0, def: "Just barely." },
+            { phrase: "Cry over spilt milk", q: "No use **crying over spilt milk**.", opts: ["Cleaning up", "Regretting the past", "Drinking milk"], ans: 1, def: "Wasting time worrying about past mistakes." },
+            { phrase: "Give the benefit of the doubt", q: "I'll **give him the benefit of the doubt**.", opts: ["Trust him this time", "Not trust him", "Ask a question"], ans: 0, def: "Believe someone despite doubts." },
+            { phrase: "In the heat of the moment", q: "I said it **in the heat of the moment**.", opts: ["When it was hot", "Without thinking (angry/excited)", "During summer"], ans: 1, def: "Overwhelmed by emotion." },
+            { phrase: "Kill time", q: "We have to **kill time**.", opts: ["Break a clock", "Wait / Do something aimless", "Hurry up"], ans: 1, def: "Do something while waiting." },
+            { phrase: "Let off steam", q: "He needs to **let off steam**.", opts: ["Cook vegetables", "Release energy/anger", "Take a sauna"], ans: 1, def: "Release strong emotion/energy." },
+            { phrase: "Make ends meet", q: "Struggling to **make ends meet**.", opts: ["Tie a knot", "Pay bills / survive financially", "Finish a race"], ans: 1, def: "Have just enough money to live." },
+            { phrase: "Method to my madness", q: "There is a **method to my madness**.", opts: ["I am crazy", "A reason for my strange behavior", "A scientific experiment"], ans: 1, def: "A purpose in what seems crazy." },
+            { phrase: "Off the hook", q: "You are **off the hook**.", opts: ["No longer in trouble", "A fish", "Hanging up"], ans: 0, def: "No longer responsible or in trouble." },
+            { phrase: "On the fence", q: "I'm still **on the fence**.", opts: ["Climbing", "Undecided", "Watching a neighbor"], ans: 1, def: "Unable to decide." },
+            { phrase: "Pulling someone's leg", q: "Are you **pulling my leg**?", opts: ["Hurting me", "Joking with me", "Helping me walk"], ans: 1, def: "Teasing or joking." }
+        ];
+
+        /* ================= APP CONTROLLER ================= */
+        const app = {
+            activeIdioms: [...baseIdioms], // Start with base
+
+            setView: (viewName) => {
+                const views = ['viewGame', 'viewLearn', 'viewCoach'];
+                const tabs = ['tabGame', 'tabLearn', 'tabCoach'];
+                
+                // Hide all
+                views.forEach(v => document.getElementById(v).classList.add('hidden'));
+                tabs.forEach(t => {
+                    const btn = document.getElementById(t);
+                    btn.classList.remove('active');
+                    btn.classList.add('text-gray-400');
+                });
+                document.getElementById('gameControls').classList.add('hidden');
+
+                // Show selected
+                const view = document.getElementById('view' + viewName.charAt(0).toUpperCase() + viewName.slice(1));
+                const tab = document.getElementById('tab' + viewName.charAt(0).toUpperCase() + viewName.slice(1));
+                
+                view.classList.remove('hidden');
+                tab.classList.add('active');
+                tab.classList.remove('text-gray-400');
+
+                if (viewName === 'game') {
+                    document.getElementById('gameControls').classList.remove('hidden');
+                } else if (viewName === 'learn') {
+                    app.renderLearnGrid();
+                } else if (viewName === 'coach') {
+                    app.loadCustomInput();
+                }
+            },
+
+            // --- DATA MANAGER ---
+            saveCustomData: () => {
+                const raw = document.getElementById('customInput').value.trim();
+                if (!raw) return;
+
+                const lines = raw.split('\n');
+                const customItems = [];
+
+                lines.forEach(line => {
+                    const parts = line.split('|');
+                    if (parts.length >= 2) {
+                        const phrase = parts[0].trim();
+                        const def = parts[1].trim();
+                        // Optional: Context sentence if 3rd part exists, else generic
+                        const q = parts[2] ? parts[2].trim() : `What is the meaning of **${phrase}**?`;
+                        
+                        customItems.push({
+                            phrase: phrase,
+                            def: def,
+                            q: q,
+                            opts: [], // Will generate later
+                            ans: 0
+                        });
+                    }
+                });
+
+                localStorage.setItem('idiomLeague_custom', JSON.stringify(customItems));
+                app.mergeData(customItems);
+                
+                const msg = document.getElementById('saveMsg');
+                msg.classList.remove('hidden');
+                setTimeout(() => msg.classList.add('hidden'), 2000);
+            },
+
+            loadCustomData: () => {
+                const saved = localStorage.getItem('idiomLeague_custom');
+                if (saved) {
+                    const customItems = JSON.parse(saved);
+                    app.mergeData(customItems);
+                }
+            },
+
+            loadCustomInput: () => {
+                 const saved = localStorage.getItem('idiomLeague_custom');
+                 if (saved) {
+                     const items = JSON.parse(saved);
+                     const text = items.map(i => `${i.phrase} | ${i.def}`).join('\n');
+                     document.getElementById('customInput').value = text;
+                 }
+            },
+
+            clearCustomData: () => {
+                if(confirm("Clear all custom idioms?")) {
+                    localStorage.removeItem('idiomLeague_custom');
+                    document.getElementById('customInput').value = '';
+                    app.activeIdioms = [...baseIdioms];
+                    alert("Custom data cleared. Reloading...");
+                    location.reload();
+                }
+            },
+
+            mergeData: (customItems) => {
+                // Combine base + custom
+                app.activeIdioms = [...baseIdioms, ...customItems];
+            },
+
+            importData: (input) => {
+                const file = input.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    document.getElementById('customInput').value = e.target.result;
+                };
+                reader.readAsText(file);
+                input.value = '';
+            },
+
+            exportData: () => {
+                const raw = document.getElementById('customInput').value.trim();
+                if (!raw) { alert("No custom data to export!"); return; }
+                const blob = new Blob([raw], { type: "text/plain" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "My_Idiom_List.txt";
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            },
+
+            getDistractors: (correctDef) => {
+                // Pick 2 random definitions from DB that are NOT the correct one
+                const pool = app.activeIdioms.filter(i => i.def !== correctDef);
+                // Shuffle pool
+                pool.sort(() => Math.random() - 0.5);
+                return [pool[0].def, pool[1].def];
+            },
+
+            renderLearnGrid: () => {
+                const grid = document.getElementById('learnGrid');
+                document.getElementById('totalIdiomsCount').innerText = `${app.activeIdioms.length} IDIOMS AVAILABLE`;
+                
+                grid.innerHTML = ''; // Clear to rebuild with potentially new custom data
+
+                const sortedIdioms = [...app.activeIdioms].sort((a, b) => a.phrase.localeCompare(b.phrase));
+
+                sortedIdioms.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'learn-card';
+                    card.innerHTML = `
+                        <div class="flex justify-between items-center">
+                            <h3 class="text-lg font-bold text-gray-800">${item.phrase}</h3>
+                            <i class="fa-solid fa-chevron-down text-gray-400 text-sm transition-transform duration-300"></i>
+                        </div>
+                        <div class="expanded-content">
+                            <div class="mb-2">
+                                <span class="text-[10px] font-bold text-blue-600 uppercase tracking-wide bg-blue-50 px-2 py-1 rounded">Meaning</span>
+                                <p class="mt-1 text-gray-700 font-medium text-sm">${item.def}</p>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-bold text-green-600 uppercase tracking-wide bg-green-50 px-2 py-1 rounded">Context</span>
+                                <p class="mt-1 italic text-gray-500 text-sm">"${stripMarkdown(item.q)}"</p>
+                            </div>
+                        </div>
+                    `;
+                    card.onclick = () => {
+                        const isOpen = card.classList.contains('open');
+                        if(!isOpen) {
+                            card.classList.add('open');
+                            card.querySelector('.fa-chevron-down').style.transform = 'rotate(180deg)';
+                        } else {
+                            card.classList.remove('open');
+                            card.querySelector('.fa-chevron-down').style.transform = 'rotate(0deg)';
+                        }
+                    };
+                    grid.appendChild(card);
+                });
+            }
+        };
+
+        /* ================= GAME ENGINE ================= */
+        const sfx = {
+            ctx: null,
+            init: () => {
+                if (!sfx.ctx) {
+                    sfx.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            },
+            play: (type) => {
+                if (!sfx.ctx) return;
+                const osc = sfx.ctx.createOscillator();
+                const gain = sfx.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(sfx.ctx.destination);
+                const now = sfx.ctx.currentTime;
+
+                if (type === 'move') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(100, now);
+                    osc.frequency.linearRampToValueAtTime(300, now + 0.1); 
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.linearRampToValueAtTime(0, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'coin') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(800, now);
+                    osc.frequency.setValueAtTime(1200, now + 0.1); 
+                    gain.gain.setValueAtTime(0.05, now);
+                    gain.gain.linearRampToValueAtTime(0, now + 0.3);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                } else if (type === 'win') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(400, now);
+                    osc.frequency.linearRampToValueAtTime(800, now + 0.5);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.linearRampToValueAtTime(0, now + 2);
+                    osc.start(now);
+                    osc.stop(now + 2);
+                }
+            }
+        };
+
+        const game = {
+            pos: 0,
+            score: 0,
+            isMoving: false,
+            boardSize: 100, 
+            squares: [],
+            currentQ: null,
+
+            init: () => {
+                // Load Custom Data First
+                app.loadCustomData();
+
+                const board = document.getElementById('board');
+                const ship = document.getElementById('playerToken');
+                ship.classList.remove('hidden');
+                
+                // Generate Board
+                for (let i = 0; i < game.boardSize; i++) {
+                    const div = document.createElement('div');
+                    let type = 'normal';
+                    let icon = '';
+
+                    // Map Design Logic
+                    if (i === 0) { type = 'start'; icon = '🏁'; }
+                    else if (i === game.boardSize - 1) { type = 'end'; icon = '🏆'; }
+                    else if (i % 9 === 0) { type = 'danger'; icon = '🟥'; } // Red Card
+                    else if (i % 6 === 0) { type = 'treasure'; icon = '⭐'; } // Trophy
+                    else { type = 'normal'; icon = ''; } 
+
+                    div.className = `node node-${type}`;
+                    div.id = `tile-${i}`;
+                    div.innerHTML = `
+                        <div class="node-number">${i}</div>
+                        <div class="text-[10px]">${icon}</div>
+                    `;
+                    board.appendChild(div);
+                    game.squares.push({ type: type, index: i });
+                }
+
+                game.updateShipPosition();
+            },
+
+            roll: () => {
+                if (game.isMoving) return;
+                sfx.init();
+                game.isMoving = true;
+
+                const dice = document.getElementById('dice');
+                const roll = Math.floor(Math.random() * 6) + 1;
+                
+                const xRand = Math.floor(Math.random() * 4 + 2) * 360; 
+                const yRand = Math.floor(Math.random() * 4 + 2) * 360;
+                dice.style.transform = `rotateX(${xRand}deg) rotateY(${yRand}deg)`;
+
+                setTimeout(() => {
+                    dice.style.transform = 'none';
+                    void dice.offsetWidth;
+                    switch(roll) {
+                        case 1: dice.style.transform = 'rotateY(0deg)'; break;
+                        case 2: dice.style.transform = 'rotateY(-90deg)'; break;
+                        case 3: dice.style.transform = 'rotateY(-180deg)'; break;
+                        case 4: dice.style.transform = 'rotateY(90deg)'; break;
+                        case 5: dice.style.transform = 'rotateX(-90deg)'; break;
+                        case 6: dice.style.transform = 'rotateX(90deg)'; break;
+                    }
+                    
+                    setTimeout(() => game.move(roll), 800);
+                }, 500);
+            },
+
+            move: (steps) => {
+                let currentStep = 0;
+                const stepInterval = setInterval(() => {
+                    if (currentStep < steps) {
+                        if (game.pos < game.boardSize - 1) {
+                            game.pos++;
+                            game.updateShipPosition();
+                            sfx.play('move');
+                        }
+                        currentStep++;
+                    } else {
+                        clearInterval(stepInterval);
+                        setTimeout(() => game.handleTile(), 500);
+                    }
+                }, 300); // Faster movement
+            },
+
+            updateShipPosition: () => {
+                const ship = document.getElementById('playerToken');
+                const tile = document.getElementById(`tile-${game.pos}`);
+                tile.appendChild(ship);
+                document.getElementById('posDisplay').innerText = game.pos;
+                tile.scrollIntoView({behavior: "smooth", block: "center", inline: "center"});
+            },
+
+            handleTile: () => {
+                if (game.pos === game.boardSize - 1) {
+                    game.win();
+                    return;
+                }
+                const tileType = game.squares[game.pos].type;
+                if (tileType === 'start') {
+                    game.isMoving = false;
+                    return;
+                }
+                
+                // Add Special Tile Logic
+                if (tileType === 'danger') {
+                    game.showAlert('🟥 RED CARD', 'Foul play! The referee sends you back 3 spaces.', 'Accept Penalty', () => {
+                        game.moveBack(3);
+                    });
+                    return;
+                }
+                
+                if (tileType === 'treasure') {
+                    game.showAlert('⭐ MAN OF THE MATCH', 'You played brilliantly! Bonus +50 Points.', 'Claim Bonus', () => {
+                        game.addScore(50);
+                        game.isMoving = false; // Turn ends
+                    });
+                    return;
+                }
+
+                // Normal Tiles show question
+                game.showQuestion();
+            },
+            
+            // New Generic Alert for Special Tiles
+            showAlert: (title, msg, btnText, callback) => {
+                const modal = document.getElementById('alertModal');
+                document.getElementById('alertTitle').innerText = title;
+                document.getElementById('alertMsg').innerText = msg;
+                document.getElementById('alertIcon').innerText = title.includes('RED') ? '🟥' : '⭐';
+                
+                const btn = document.getElementById('alertBtn');
+                btn.innerText = btnText;
+                
+                // Remove old listeners
+                const newBtn = btn.cloneNode(true);
+                btn.parentNode.replaceChild(newBtn, btn);
+                
+                newBtn.onclick = () => {
+                    modal.classList.remove('active');
+                    callback();
+                };
+                
+                modal.classList.add('active');
+            },
+            
+            moveBack: (steps) => {
+                let currentStep = 0;
+                const stepInterval = setInterval(() => {
+                    if (currentStep < steps) {
+                        if (game.pos > 0) {
+                            game.pos--;
+                            game.updateShipPosition();
+                            sfx.play('move');
+                        }
+                        currentStep++;
+                    } else {
+                        clearInterval(stepInterval);
+                        game.isMoving = false;
+                    }
+                }, 300);
+            },
+
+            showQuestion: () => {
+                // Pick from active idioms (merged base + custom)
+                game.currentQ = app.activeIdioms[Math.floor(Math.random() * app.activeIdioms.length)];
+                
+                // If Custom, generate options dynamically
+                if (game.currentQ.opts.length === 0) {
+                    const distractors = app.getDistractors(game.currentQ.def);
+                    const options = [game.currentQ.def, ...distractors];
+                    // Shuffle options
+                    options.sort(() => Math.random() - 0.5);
+                    game.currentQ.opts = options;
+                    game.currentQ.ans = options.indexOf(game.currentQ.def);
+                }
+
+                const modal = document.getElementById('questionModal');
+                const questionEl = document.getElementById('modalQuestion');
+                const actionArea = document.getElementById('actionArea');
+                const optionsEl = document.getElementById('modalOptions');
+                const resultEl = document.getElementById('modalResult');
+
+                // Reset UI
+                optionsEl.innerHTML = '';
+                optionsEl.classList.add('hidden');
+                resultEl.classList.add('hidden');
+                actionArea.classList.remove('hidden');
+                
+                modal.classList.add('active');
+
+                // Set Content using formatter to fix **
+                questionEl.innerHTML = formatText(game.currentQ.q);
+            },
+
+            showOptions: () => {
+                const optionsEl = document.getElementById('modalOptions');
+                
+                optionsEl.classList.remove('hidden');
+
+                // Generate Options
+                game.currentQ.opts.forEach((opt, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = "w-full p-3 text-left border-2 border-gray-200 rounded hover:bg-blue-50 hover:border-blue-300 transition font-medium text-gray-700 text-sm mb-2";
+                    btn.innerText = opt;
+                    btn.onclick = () => game.checkOption(idx, btn);
+                    optionsEl.appendChild(btn);
+                });
+            },
+
+            checkOption: (selectedIdx, btn) => {
+                const optionsEl = document.getElementById('modalOptions');
+                Array.from(optionsEl.children).forEach(b => { b.disabled = true; b.classList.add('opacity-50'); });
+
+                if(selectedIdx === game.currentQ.ans) {
+                    btn.classList.add('border-green-500', 'bg-green-50', 'text-green-800');
+                    game.showResult(true, "GOAL! Correct.");
+                } else {
+                    btn.classList.add('border-red-500', 'bg-red-50', 'text-red-800');
+                    game.showResult(false, `Foul! It means: ${game.currentQ.opts[game.currentQ.ans]}`);
+                }
+            },
+
+            revealAnswer: () => {
+                document.getElementById('actionArea').classList.add('hidden');
+                document.getElementById('modalOptions').classList.add('hidden'); 
+                const resultEl = document.getElementById('modalResult');
+                resultEl.classList.remove('hidden');
+                
+                resultEl.innerHTML = `
+                    <div class="text-xs text-gray-400 uppercase font-bold mb-1">DEFINITION</div>
+                    <div class="text-xl text-gray-800 font-bold mb-6 leading-relaxed">${game.currentQ.def}</div>
+                    
+                    <p class="text-center text-gray-500 text-sm mb-4 font-medium">Did you score?</p>
+                    <div class="grid grid-cols-2 gap-4">
+                        <button onclick="game.selfAssess(true)" class="py-3 bg-blue-600 text-white font-bold hover:bg-blue-700 rounded shadow">YES (+10)</button>
+                        <button onclick="game.selfAssess(false)" class="py-3 bg-gray-300 text-gray-600 font-bold hover:bg-gray-400 rounded">NO</button>
+                    </div>
+                `;
+            },
+
+            selfAssess: (correct) => {
+                if (correct) {
+                    game.addScore(10);
+                }
+                game.closeModal();
+            },
+
+            showResult: (isCorrect, msg) => {
+                document.getElementById('actionArea').classList.add('hidden');
+                const resultEl = document.getElementById('modalResult');
+                
+                resultEl.innerHTML = `
+                    <div class="text-lg font-bold ${isCorrect ? 'text-green-600' : 'text-red-500'} mb-4">${msg}</div>
+                    <button onclick="game.closeModal()" class="w-full py-3 bg-gray-800 text-white font-bold rounded hover:bg-gray-700">CONTINUE MATCH</button>
+                `;
+                resultEl.classList.remove('hidden');
+                
+                if(isCorrect) game.addScore(10);
+            },
+
+            closeModal: () => {
+                document.getElementById('questionModal').classList.remove('active');
+                game.isMoving = false;
+            },
+
+            addScore: (amount) => {
+                game.score += amount;
+                document.getElementById('scoreDisplay').innerText = game.score;
+                sfx.play('coin');
+                
+                const coin = document.createElement('div');
+                coin.innerHTML = `+${amount}`;
+                coin.className = 'coin-anim';
+                coin.style.left = '50%';
+                coin.style.top = '10%';
+                document.body.appendChild(coin);
+                setTimeout(() => coin.remove(), 1000);
+            },
+
+            win: () => {
+                sfx.play('win');
+                document.getElementById('finalScore').innerText = game.score;
+                document.getElementById('winModal').classList.add('active');
+            }
+        };
+
+        // Start
+        game.init();
+
+    </script>
+</body>
+</html>
